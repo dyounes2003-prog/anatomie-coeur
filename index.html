@@ -55,10 +55,21 @@
     <p class="note">Modèle 3D schématique destiné à l'apprentissage. Les formes, proportions et positions ne constituent pas un atlas anatomique clinique. Pour une utilisation médicale, se référer à un atlas validé.</p>
   </aside>
 </div>
+<!-- Import map : permet aux modules Three.js (OrbitControls, VRButton)
+     de résoudre correctement leur dépendance "three" dans le navigateur. -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
 <script type="module">
-import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
-import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
-import {VRButton} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/webxr/VRButton.js';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { VRButton } from 'three/addons/webxr/VRButton.js';
 
 const stage=document.getElementById('stage');
 const scene=new THREE.Scene();
