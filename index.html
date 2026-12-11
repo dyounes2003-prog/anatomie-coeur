@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Le cœur humain — Exploration 3D</title>
+<style>
+  :root{--bg:#081321;--panel:#101f31;--line:#263b52;--txt:#edf4fb;--muted:#a9bbce;--red:#ef666b;--blue:#55a9e8;--gold:#f1bd65}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,Segoe UI,Arial,sans-serif}
+  header{padding:18px 22px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:15px;align-items:center;flex-wrap:wrap}
+  h1{font-size:21px;margin:0 0 3px} header p{margin:0;color:var(--muted);font-size:13px}
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;min-height:calc(100vh - 76px)}
+  #stage{position:relative;min-height:620px;background:radial-gradient(ellipse at 50% 42%,#1a3047 0%,#0b1929 62%,#081321 100%);overflow:hidden}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  .hint{position:absolute;left:18px;bottom:16px;color:#b7c8d9;font-size:12px;background:#081321bb;padding:9px 12px;border:1px solid #30445a;border-radius:10px}
+  .panel{padding:18px;background:var(--panel);border-left:1px solid var(--line);overflow:auto}
+  .panel h2{font-size:16px;margin:0 0 10px}.panel p{color:var(--muted);font-size:13px}
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+  button{border:1px solid #38516c;background:#172b40;color:var(--txt);padding:10px;border-radius:9px;cursor:pointer;text-align:left;font:inherit;font-size:13px}
+  button:hover,button.active{background:#28435e;border-color:#7ba5ce}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin:12px 0}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+  .info{padding:13px;border:1px solid var(--line);border-radius:11px;background:#0c1928;margin-top:14px}
+  .info h3{font-size:15px;margin:0 0 6px}.info p{margin:0;color:#c5d3e0}
+  .flow{margin-top:15px;padding:12px;border-radius:10px;background:#0c1928;border:1px solid var(--line);font-size:12px;color:#c5d3e0}
+  .flow strong{color:white}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap}
+  .toolbar button{font-size:12px;padding:8px 10px}
+  .note{font-size:11px!important;color:#8fa5ba!important;margin-top:16px}
+  @media(max-width:850px){.layout{grid-template-columns:1fr}.panel{border-left:0;border-top:1px solid var(--line)}#stage{min-height:55vh}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Le cœur humain — exploration anatomique 3D</h1><p>Modèle pédagogique interactif · vue externe, cavités et circulation sanguine</p></div>
+  <div class="toolbar"><button id="reset">Réinitialiser la vue</button><button id="explode">Vue en coupe : OFF</button></div>
+</header>
+<div class="layout">
+  <main id="stage"><div class="hint">Glisser : faire tourner · Molette/pincement : zoomer · Cliquer sur une structure ou choisir à droite</div></main>
+  <aside class="panel">
+    <h2>Explorer les structures</h2>
+    <p>Sélectionnez une structure pour afficher son rôle. Le rouge représente le sang riche en oxygène et le bleu le sang pauvre en oxygène.</p>
+    <div class="legend"><span><i class="dot" style="background:#e85d62"></i>Sang oxygéné</span><span><i class="dot" style="background:#4a9ddd"></i>Sang désoxygéné</span></div>
+    <div class="btns" id="parts">
+      <button data-part="ra">Oreillette droite</button><button data-part="rv">Ventricule droit</button>
+      <button data-part="la">Oreillette gauche</button><button data-part="lv">Ventricule gauche</button>
+      <button data-part="aorta">Aorte</button><button data-part="pa">Artère pulmonaire</button>
+      <button data-part="vena">Veines caves</button><button data-part="pv">Veines pulmonaires</button>
+      <button data-part="septum">Septum</button><button data-part="valves">Valves cardiaques</button>
+    </div>
+    <div class="info" aria-live="polite"><h3 id="infoTitle">Le cœur</h3><p id="infoText">Le cœur est un organe musculaire creux qui agit comme une double pompe. Sa partie droite envoie le sang vers les poumons ; sa partie gauche l'envoie vers les organes.</p></div>
+    <div class="flow"><strong>Trajet du sang</strong><br><br>
+      Organes → veines caves → oreillette droite → valve tricuspide → ventricule droit → artère pulmonaire → poumons → veines pulmonaires → oreillette gauche → valve mitrale → ventricule gauche → aorte → organes.
+    </div>
+    <p class="note">Modèle 3D schématique destiné à l'apprentissage. Les formes, proportions et positions ne constituent pas un atlas anatomique clinique. Pour une utilisation médicale, se référer à un atlas validé.</p>
+  </aside>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+import {VRButton} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/webxr/VRButton.js';
+
+const stage=document.getElementById('stage');
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(38,stage.clientWidth/stage.clientHeight,.1,100);
+camera.position.set(0,1.0,8.4);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(stage.clientWidth,stage.clientHeight);
+renderer.xr.enabled=true;
+stage.appendChild(VRButton.createButton(renderer));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=1.2;
+stage.appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement); controls.enableDamping=true; controls.target.set(0,.1,0); controls.minDistance=4.5; controls.maxDistance=13;
+scene.add(new THREE.HemisphereLight(0xc8e5ff,0x182235,2.0));
+const key=new THREE.DirectionalLight(0xffffff,3.2);key.position.set(4,6,7);scene.add(key);
+const rim=new THREE.DirectionalLight(0x7baeff,2.2);rim.position.set(-5,2,-4);scene.add(rim);
+const heart=new THREE.Group();scene.add(heart);
+const mats={
+ muscle:new THREE.MeshStandardMaterial({color:0xa83f49,roughness:.62,metalness:.02}),
+ muscle2:new THREE.MeshStandardMaterial({color:0x7d2937,roughness:.65}),
+ red:new THREE.MeshStandardMaterial({color:0xe65b61,roughness:.38}),
+ blue:new THREE.MeshStandardMaterial({color:0x398dc8,roughness:.38}),
+ redSoft:new THREE.MeshStandardMaterial({color:0xc9575e,roughness:.48}),
+ blueSoft:new THREE.MeshStandardMaterial({color:0x438fc1,roughness:.48}),
+ gold:new THREE.MeshStandardMaterial({color:0xe6bd73,roughness:.4}),
+ dark:new THREE.MeshStandardMaterial({color:0x311e2b,roughness:.7}),
+};
+const groups={};
+function group(id){const g=new THREE.Group();g.name=id;heart.add(g);groups[id]=g;return g}
+function ell(g,pos,scale,mat,id){const m=new THREE.Mesh(new THREE.SphereGeometry(1,36,28),mat);m.position.set(...pos);m.scale.set(...scale);m.userData.part=id;g.add(m);return m}
+function tube(g,pts,r,mat,id){const curve=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p)));const m=new THREE.Mesh(new THREE.TubeGeometry(curve,48,r,16,false),mat);m.userData.part=id;g.add(m);return m}
+function lineLabel(text,pos,part,color='#dce9f6'){
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;const c=canvas.getContext('2d');
+ c.fillStyle='rgba(6,17,29,.82)';c.strokeStyle=color;c.lineWidth=3;roundRect(c,5,5,502,86,18);c.fill();c.stroke();
+ c.font='bold 30px system-ui';c.fillStyle=color;c.textAlign='center';c.textBaseline='middle';c.fillText(text,256,49);
+ const tex=new THREE.CanvasTexture(canvas);const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));
+ sprite.position.set(...pos);sprite.scale.set(1.55,.29,1);sprite.userData.part=part;heart.add(sprite);return sprite;
+}
+function roundRect(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
+const shell=group('shell');
+// Main myocardium: overlapping tapered ellipsoids form a rounded, slightly pointed heart silhouette.
+ell(shell,[0,-.05,0],[1.02,1.42,.58],mats.muscle,'heart');
+ell(shell,[-.48,.56,.04],[.63,.76,.54],mats.muscle,'heart');
+ell(shell,[.43,.61,.02],[.62,.72,.52],mats.muscle,'heart');
+ell(shell,[.08,-.85,.02],[.42,.67,.43],mats.muscle2,'heart').rotation.z=-.25;
+// Four cutaway chambers placed on the front surface, anatomical right appears on viewer's left.
+const ra=group('ra');ell(ra,[-.48,.48,.48],[.42,.48,.17],mats.blueSoft,'ra');
+const rv=group('rv');ell(rv,[-.35,-.34,.48],[.43,.67,.17],mats.blue,'rv').rotation.z=-.13;
+const la=group('la');ell(la,[.47,.48,.48],[.42,.48,.17],mats.redSoft,'la');
+const lv=group('lv');ell(lv,[.35,-.34,.49],[.43,.68,.18],mats.red,'lv').rotation.z=.13;
+// central septum
+const sept=group('septum');ell(sept,[0,-.02,.57],[.075,.98,.07],mats.gold,'septum');
+// Great vessels
+const ao=group('aorta');
+tube(ao,[[.18,.85,-.02],[.15,1.45,-.02],[.25,1.95,-.02],[.65,2.1,-.02],[.95,1.85,-.02],[.95,1.3,-.02]],.19,mats.red,'aorta');
+tube(ao,[[.25,1.92,-.02],[.05,2.35,-.02],[-.08,2.58,-.02]],.09,mats.red,'aorta');
+tube(ao,[[.53,2.02,-.02],[.48,2.45,-.02],[.45,2.62,-.02]],.09,mats.red,'aorta');
+tube(ao,[[.78,1.98,-.02],[.95,2.35,-.02],[1.05,2.52,-.02]],.09,mats.red,'aorta');
+const pa=group('pa');
+tube(pa,[[-.18,.93,-.06],[-.45,1.42,-.08],[-.7,1.78,-.08],[-1.2,1.8,-.08],[-1.48,1.55,-.08]],.17,mats.blue,'pa');
+tube(pa,[[ -.72,1.78,-.08],[-.9,2.08,-.08],[-1.08,2.18,-.08]],.10,mats.blue,'pa');
+const vena=group('vena');
+tube(vena,[[-.62,2.05,.0],[-.6,1.35,.0],[-.57,.88,.0]],.16,mats.blue,'vena');
+tube(vena,[[-.55,-1.85,.0],[-.52,-1.15,.0],[-.48,-.05,.0]],.17,mats.blue,'vena');
+const pv=group('pv');
+tube(pv,[[.72,.58,-.03],[1.15,.75,-.03],[1.5,.75,-.03]],.105,mats.redSoft,'pv');
+tube(pv,[[.72,.25,-.03],[1.15,.05,-.03],[1.5,.05,-.03]],.105,mats.redSoft,'pv');
+// Valve symbols at chamber outlets
+const valves=group('valves');
+for(const [x,y] of [[-.38,.02],[.38,.02],[-.1,.92],[.1,.92]]){
+ const tor=new THREE.Mesh(new THREE.TorusGeometry(.16,.035,10,28),mats.gold);tor.position.set(x,y,.68);tor.userData.part='valves';valves.add(tor);
+}
+// Labels
+lineLabel('AORTE',[1.65,2.18,.2],'aorta','#ff9a9e');
+lineLabel('ARTÈRE PULMONAIRE',[-1.55,2.1,.2],'pa','#8bcaff');
+lineLabel('VEINES CAVES',[-1.7,-.25,.2],'vena','#8bcaff');
+lineLabel('VEINES PULMONAIRES',[1.72,.45,.2],'pv','#ffb2b5');
+lineLabel('OREILLETTE DROITE',[-1.7,.65,.8],'ra','#9acfff');
+lineLabel('VENTRICULE DROIT',[-1.65,-.72,.8],'rv','#9acfff');
+lineLabel('OREILLETTE GAUCHE',[1.65,.85,.8],'la','#ffb2b5');
+lineLabel('VENTRICULE GAUCHE',[1.65,-.65,.8],'lv','#ffb2b5');
+
+const descriptions={
+ra:['Oreillette droite','Reçoit le sang pauvre en oxygène provenant de l’organisme par les veines caves, puis le transmet au ventricule droit.'],
+rv:['Ventricule droit','Propulse le sang pauvre en oxygène vers les poumons à travers l’artère pulmonaire. Sa paroi est moins épaisse que celle du ventricule gauche.'],
+la:['Oreillette gauche','Reçoit le sang oxygéné venant des poumons par les veines pulmonaires, puis le transmet au ventricule gauche.'],
+lv:['Ventricule gauche','Pompe le sang oxygéné dans l’aorte et vers l’ensemble de l’organisme. Sa paroi musculaire est particulièrement épaisse.'],
+aorta:['Aorte','Principale artère de la circulation systémique. Elle distribue le sang oxygéné éjecté par le ventricule gauche vers les organes.'],
+pa:['Artère pulmonaire','Transporte le sang pauvre en oxygène du ventricule droit vers les poumons, où il se charge en oxygène.'],
+vena:['Veines caves','Les veines caves supérieure et inférieure ramènent vers l’oreillette droite le sang provenant des parties supérieure et inférieure du corps.'],
+pv:['Veines pulmonaires','Ramènent le sang oxygéné des poumons vers l’oreillette gauche. Elles constituent une exception parmi les veines, car elles transportent du sang oxygéné.'],
+septum:['Septum interventriculaire','Cloison musculaire qui sépare les ventricules droit et gauche et empêche normalement le mélange de leurs contenus sanguins.'],
+valves:['Valves cardiaques','Les valves (tricuspide, pulmonaire, mitrale et aortique) s’ouvrent et se ferment selon les différences de pression pour assurer un flux sanguin à sens unique.'],
+heart:['Le cœur','Organe musculaire creux qui fonctionne comme une double pompe. La partie droite assure la circulation pulmonaire ; la partie gauche assure la circulation systémique.']
+};
+let selected='heart',cut=false;
+function selectPart(id){
+ selected=id;const [t,d]=descriptions[id]||descriptions.heart;
+ document.getElementById('infoTitle').textContent=t;document.getElementById('infoText').textContent=d;
+ document.querySelectorAll('#parts button').forEach(b=>b.classList.toggle('active',b.dataset.part===id));
+ Object.entries(groups).forEach(([k,g])=>g.traverse(o=>{if(o.isMesh){const base=o.material; if(!o.userData.originalEmissive)o.userData.originalEmissive=base.emissive?base.emissive.clone():new THREE.Color(0); if(k===id){if(base.emissive)base.emissive.set('#553022')}else if(base.emissive)base.emissive.set('#000000')}}));
+}
+document.querySelectorAll('#parts button').forEach(b=>b.addEventListener('click',()=>selectPart(b.dataset.part)));
+document.getElementById('reset').onclick=()=>{controls.reset();heart.rotation.set(0,0,0);selectPart('heart')};
+document.getElementById('explode').onclick=()=>{cut=!cut;document.getElementById('explode').textContent='Vue en coupe : '+(cut?'ON':'OFF');shell.visible=!cut;sept.visible=cut;Object.keys(groups).filter(k=>['ra','rv','la','lv'].includes(k)).forEach(k=>groups[k].visible=true)};
+const ray=new THREE.Raycaster(),mouse=new THREE.Vector2();
+renderer.domElement.addEventListener('click',e=>{const r=renderer.domElement.getBoundingClientRect();mouse.x=((e.clientX-r.left)/r.width)*2-1;mouse.y=-((e.clientY-r.top)/r.height)*2+1;ray.setFromCamera(mouse,camera);const hits=ray.intersectObjects(heart.children,true);if(hits.length){let o=hits[0].object;while(o&&!o.userData.part)o=o.parent;if(o?.userData.part)selectPart(o.userData.part)}});
+renderer.setAnimationLoop(()=>{if(!renderer.xr.isPresenting)controls.update();renderer.render(scene,camera)});
+new ResizeObserver(()=>{const w=stage.clientWidth,h=stage.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h)}).observe(stage);
+selectPart('heart');
+</script>
+</body>
+</html>
